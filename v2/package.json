@@ -1,0 +1,11 @@
+{
+  "name": "@lkonga/opencode-snippets-v2",
+  "private": true,
+  "type": "module",
+  "main": "./server.mjs",
+  "exports": {
+    ".": "./server.mjs",
+    "./backend": "./backend.ts",
+    "./tui": "./tui.tsx"
+  }
+}

@@ -129,21 +129,6 @@ export interface SnippetsEngine {
   bundledSkill(): V2SkillInfo | undefined;
 }
 
-const PROCESSED_MESSAGE_LIMIT = 1000;
-
-function markProcessed(
-  processed: Map<string, Set<string>>,
-  sessionID: string,
-  messageID: string,
-): boolean {
-  const session = processed.get(sessionID) ?? new Set<string>();
-  if (session.has(messageID)) return false;
-  if (session.size >= PROCESSED_MESSAGE_LIMIT) session.clear();
-  session.add(messageID);
-  processed.set(sessionID, session);
-  return true;
-}
-
 function textParts(parts: ReadonlyArray<V2TextPart>): V2TextPart[] {
   return parts.filter((part) => {
     return part.type === "text" && typeof part.text === "string" && part.text.length > 0;
@@ -157,7 +142,8 @@ export async function createSnippetsEngine(
   const { directory } = options;
   const readConfig = deps.loadConfig ?? loadConfig;
   const readSnippets = deps.loadSnippets ?? ((dir: string) => loadSnippets(dir));
-  const readSkills = deps.loadSkills ?? ((dir: string) => loadSkills(dir));
+  const readSkills =
+    deps.loadSkills ?? ((dir: string) => loadSkills(dir, { bundledSkillDirs: [SKILL_DIR] }));
   const consumeReload = deps.consumeReload ?? ((dir: string) => consumeSnippetReloadRequest(dir));
 
   const config = readConfig(directory);
@@ -185,7 +171,6 @@ export async function createSnippetsEngine(
 
   const injections = new InjectionManager();
   const skillLoads = new SkillLoadManager();
-  const processed = new Map<string, Set<string>>();
 
   const expandOptions = (onInject?: (block: InjectBlock) => void): ExpandOptions => ({
     extractInject: config.experimental.injectBlocks,
@@ -317,11 +302,9 @@ export async function createSnippetsEngine(
 
       for (const message of event.messages) {
         if (message.role !== "user") continue;
-        // The V2 context hook runs before every provider dispatch. Messages keep their
-        // session id, so each user message is expanded exactly once per plugin
-        // lifetime; id-less messages are synthetic/derived and must stay untouched.
-        if (!message.id) continue;
-        if (!markProcessed(processed, sessionID, message.id)) continue;
+        // V2 rebuilds provider context from persisted history before every dispatch.
+        // Expand each fresh transient copy, including id-less `session.generate`
+        // prompts; retaining processed IDs would make hashtags reappear on later turns.
         await processMessage(sessionID, message);
       }
 

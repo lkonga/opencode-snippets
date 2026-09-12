@@ -48,6 +48,8 @@ export interface SnippetsBackendContext {
   };
 }
 
+export type SnippetsEngineFactory = typeof createSnippetsEngine;
+
 function resolveDirectory(options: Readonly<Record<string, unknown>> | undefined): string {
   const configured = options?.directory;
   if (typeof configured === "string" && configured.length > 0) return configured;
@@ -58,9 +60,10 @@ function resolveDirectory(options: Readonly<Record<string, unknown>> | undefined
 
 export async function setupSnippetsV2(
   context: SnippetsBackendContext,
+  createEngine: SnippetsEngineFactory = createSnippetsEngine,
 ): Promise<() => Promise<void>> {
   const directory = resolveDirectory(context.options);
-  const engine = await createSnippetsEngine({
+  const engine = await createEngine({
     directory,
     shell: context.options?.shell === false ? undefined : bunShellHost(),
     registerSkill: context.options?.registerSkill !== false,
